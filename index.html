@@ -4,20 +4,31 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>[01]</title>
+    <title>[02]</title>
     <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
     <div class="ascii-box">
-        <div class="ascii-top">+---[ 01 ]---------------------------------------+</div>
+        <div class="ascii-top">+---[ 02 ]---------------------------------------+</div>
 
-        <h1>minden jo ha a vege jo</h1>
+        <h1>jo kezdes ugye?</h1>
 
         <form id="form">
-            <label for="datum">&gt; datum:</label>
-            <input id="datum" type="date" required>
+            <label for="szo1">&gt; mi van ...?:</label>
+            <input id="szo1" type="text" autocomplete="off">
+
+            <label for="szo2">&gt; wrappedemben a top1 szam:</label>
+            <input id="szo2" type="text" autocomplete="off">
+
+            <label for="szo3">&gt; Hit 'Em up eloadoja(number):</label>
+            <input id="szo3" type="text" autocomplete="off">
+
+            <label for="megoldas">&gt; megoldas(kisbetu):</label>
+            <input id="megoldas" type="text" autocomplete="off" required>
+
             <button type="submit">[ tovabb ]</button>
+            <button type="button" id="hintBtn">[ hint ]</button>
         </form>
 
         <p id="hint" class="hint"></p>
@@ -26,30 +37,52 @@
     </div>
 
     <script>
-        const CORRECT_DATE = "2025-07-03";
+        const CORRECT_SOLUTION = "zootiez";
         const NEXT_PAGE = "viragnyilas.html";
+
+        <!-- hint 3 mi lehet a kezdese a szavaknak -->
+        <!-- hint 4 a harom kezdobetu(karakter) mit ad ki -->
+        <!-- hint 5 pp2 -->
         const HINTS = [
-            "hint 1: crazy that how much effort i put in everything and everybody",
-            "hint 2: semmi sem a regi de szerintem minden rendben",
-            "hint: twitter"
+            "hint 1: olvasd el a cimet megegyszer",
+            "hint 2: szeretem az album utolso zeneit",
+            "hint 3: m# l?t 4 k3d3s s%x!./?",
+            "hint 4: 4 3 k37Db&0 m1t ki?",
+            "hint 5: ???"
+
         ];
 
         const form = document.getElementById("form");
-        const input = document.getElementById("datum");
+        const solutionInput = document.getElementById("megoldas");
+        const hintBtn = document.getElementById("hintBtn");
         const hintEl = document.getElementById("hint");
-        let tries = 0;
+        let hintStep = 0;
+
+        const norm = (s) => s.trim().toLowerCase();
+
+        function showNextHint() {
+            const idx = Math.min(hintStep, HINTS.length - 1);
+            hintEl.textContent = `(${idx + 1}/${HINTS.length}) ${HINTS[idx]}`;
+            if (hintStep < HINTS.length - 1) {
+                hintStep++;
+            }
+        }
+
+        hintBtn.addEventListener("click", showNextHint);
 
         form.addEventListener("submit", (e) => {
             e.preventDefault();
-            if (!input.value) {
-                hintEl.textContent = "datum!!";
+            const val = norm(solutionInput.value);
+
+            if (!val) {
+                hintEl.textContent = "megoldas!";
                 return;
             }
-            if (input.value === CORRECT_DATE) {
+
+            if (val === CORRECT_SOLUTION) {
                 window.location.href = NEXT_PAGE;
             } else {
-                hintEl.textContent = HINTS[Math.min(tries, HINTS.length - 1)];
-                tries++;
+                showNextHint();
             }
         });
     </script>

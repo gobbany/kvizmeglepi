@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="hu">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>[01]</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="ascii-box">
+        <div class="ascii-top">+---[ 01 ]---------------------------------------+</div>
+
+        <h1>minden jo ha a vege jo</h1>
+
+        <form id="form">
+            <label for="datum">&gt; datum:</label>
+            <input id="datum" type="date" required>
+            <button type="submit">[ tovabb ]</button>
+        </form>
+
+        <p id="hint" class="hint"></p>
+
+        <div class="ascii-bottom">+------------------------------------------------+</div>
+    </div>
+
+    <script>
+        const CORRECT_DATE = "2025-07-03";
+        const NEXT_PAGE = "viragnyilas.html";
+        const HINTS = [
+            "hint 1: crazy that how much effort i put in everything and everybody",
+            "hint 2: semmi sem a regi de szerintem minden rendben",
+            "hint: twitter"
+        ];
+
+        const form = document.getElementById("form");
+        const input = document.getElementById("datum");
+        const hintEl = document.getElementById("hint");
+        let tries = 0;
+
+        form.addEventListener("submit", (e) => {
+            e.preventDefault();
+            if (!input.value) {
+                hintEl.textContent = "datum!!";
+                return;
+            }
+            if (input.value === CORRECT_DATE) {
+                window.location.href = NEXT_PAGE;
+            } else {
+                hintEl.textContent = HINTS[Math.min(tries, HINTS.length - 1)];
+                tries++;
+            }
+        });
+    </script>
+</body>
+
+</html>
