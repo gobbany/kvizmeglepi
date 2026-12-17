@@ -9,22 +9,29 @@
 </head>
 
 <body>
-    <div class="ascii-box">
-        <div class="ascii-top">+---[ 01 ]---------------------------------------+</div>
+    <div class="layout">
+        <nav class="sidebar">
+            <div class="sidebar-title">+--[ oldalak ]--+</div>
+            <a href="index1.html">[01] datum</a>
+            <a href="index.html" class="active">[02] jo kezdes</a>
+            <a href="viragnyilas.html">[..] hamarosan</a>
+        </nav>
+        <div class="ascii-box">
+            <div class="ascii-top">+---[ 01 ]---------------------------------------+</div>
 
-        <h1>minden jo ha a vege jo</h1>
+            <h1>minden jo ha a vege jo</h1>
 
-        <form id="form">
-            <label for="datum">&gt; datum:</label>
-            <input id="datum" type="date" required>
-            <button type="submit">[ tovabb ]</button>
-        </form>
+            <form id="form">
+                <label for="datum">&gt; datum:</label>
+                <input id="datum" type="date" required>
+                <button type="submit">[ tovabb ]</button>
+            </form>
 
-        <p id="hint" class="hint"></p>
+            <p id="hint" class="hint"></p>
 
-        <div class="ascii-bottom">+------------------------------------------------+</div>
+            <div class="ascii-bottom">+------------------------------------------------+</div>
+        </div>
     </div>
-
     <script>
         const CORRECT_DATE = "2025-07-03";
         const NEXT_PAGE = "viragnyilas.html";
