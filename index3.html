@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="hu">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>[03]</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="layout">
+        <nav class="sidebar">
+            <div class="sidebar-title">+--[ oldalak ]--+</div>
+            <a href="index1.html">[01] datum</a>
+            <a href="index2.html">[02] jo kezdes</a>
+            <a href="index.html" class="active">[03] uzenetek...</a>
+            <a href="viragnyilas.html">[..] virag</a>
+            <a href="napraforgo.html">[..] napraforgo</a>
+            <a href="csokor.html">[..] csokor</a>
+        </nav>
+        <div class="ascii-box">
+            <div class="ascii-top">+---[ 02 ]---------------------------------------+</div>
+
+            <h1>uzenetek...</h1>
+
+            <form id="form">
+                <label for="szo1">&gt;20:24 - 2.</label><!--hany-->
+                <input id="szo1" type="text" autocomplete="off">
+
+                <label for="szo2">&gt;20:50 - 5.</label> <!--viragok-->
+                <input id="szo2" type="text" autocomplete="off">
+
+                <label for="szo3">&gt;18:26 - 10.</label><!--adtam-->
+                <input id="szo3" type="text" autocomplete="off">
+
+                <label for="szo4">&gt; 21:23 - 2.</label><!--eddig-->
+                <input id="szo4" type="text" autocomplete="off">
+
+                <label for="megoldas">&gt; megoldas(szam):</label>
+                <input id="megoldas" type="text" autocomplete="off" required>
+
+                <button type="submit">[ tovabb ]</button>
+                <button type="button" id="hintBtn">[ hint ]</button>
+            </form>
+
+            <p id="hint" class="hint"></p>
+
+            <div class="ascii-bottom">+------------------------------------------------+</div>
+        </div>
+    </div>
+
+    <script>
+        const CORRECT_SOLUTION = "8";
+        const NEXT_PAGE = "mezeivirag.html";
+
+        const HINTS = [
+            "hint 1: ido - hanyadik",
+            "hint 2: olvastad a cimet ugye?",
+            "hint 3: uzenetek voltak kuldve ezekben az orakban...",
+            "hint 4: annyiadik szot kell keresned",
+            "hint 5: valaszolj a megkapott szavakbol kijott kerdesre!!"
+        ];
+
+        const form = document.getElementById("form");
+        const solutionInput = document.getElementById("megoldas");
+        const hintBtn = document.getElementById("hintBtn");
+        const hintEl = document.getElementById("hint");
+        let hintStep = 0;
+
+        const norm = (s) => s.trim().toLowerCase();
+
+        function showNextHint() {
+            const idx = Math.min(hintStep, HINTS.length - 1);
+            hintEl.textContent = `(${idx + 1}/${HINTS.length}) ${HINTS[idx]}`;
+            if (hintStep < HINTS.length - 1) {
+                hintStep++;
+            }
+        }
+
+        hintBtn.addEventListener("click", showNextHint);
+
+        form.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const val = norm(solutionInput.value);
+
+            if (!val) {
+                hintEl.textContent = "megoldas!";
+                return;
+            }
+
+            if (val === CORRECT_SOLUTION) {
+                window.location.href = NEXT_PAGE;
+            } else {
+                showNextHint();
+            }
+        });
+    </script>
+</body>
+
+</html>

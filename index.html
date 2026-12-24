@@ -3,97 +3,666 @@
 
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>[03]</title>
-    <link rel="stylesheet" href="style.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>boldog karácsonyt</title>
+    <style>
+        html,
+        body {
+            margin: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            overflow: hidden;
+            font-family: Menlo, Consolas, "DejaVu Sans Mono", "Courier New", monospace;
+        }
+
+        #stage {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            transform: translate(-50%, -50%);
+            background: #000;
+        }
+
+        #stage.forced-landscape {
+            width: 100vmax;
+            height: 100vmin;
+            transform: translate(-50%, -50%) rotate(90deg);
+        }
+
+        canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            background: #000;
+        }
+
+        .coming-soon {
+            position: fixed;
+            left: 50%;
+            bottom: calc(5% + env(safe-area-inset-bottom));
+            transform: translateX(-50%) translateY(8px);
+            z-index: 10;
+            margin: 0;
+            padding: 6px 16px;
+            color: rgba(255, 242, 214, 0.94);
+            font-size: clamp(16px, 3.4vw, 26px);
+            letter-spacing: 0.24em;
+            text-indent: 0.24em;
+            text-transform: lowercase;
+            text-shadow:
+                0 0 8px rgba(255, 200, 95, 0.75),
+                0 0 22px rgba(255, 165, 60, 0.45);
+            background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.78) 0%, rgba(0, 0, 0, 0) 75%);
+            white-space: nowrap;
+            pointer-events: none;
+            user-select: none;
+            opacity: 0;
+            transition: opacity 1.6s ease, transform 1.6s ease;
+        }
+
+        .coming-soon.visible {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+            animation: pulseGlow 3.6s ease-in-out infinite 1.6s;
+        }
+
+        @keyframes pulseGlow {
+
+            0%,
+            100% {
+                opacity: 0.92;
+                text-shadow:
+                    0 0 8px rgba(255, 200, 95, 0.7),
+                    0 0 20px rgba(255, 165, 60, 0.4);
+            }
+
+            50% {
+                opacity: 1;
+                text-shadow:
+                    0 0 12px rgba(255, 232, 168, 0.95),
+                    0 0 28px rgba(255, 180, 75, 0.65);
+            }
+        }
+    </style>
 </head>
 
 <body>
-    <div class="layout">
-        <nav class="sidebar">
-            <div class="sidebar-title">+--[ oldalak ]--+</div>
-            <a href="index1.html">[01] datum</a>
-            <a href="index2.html">[02] jo kezdes</a>
-            <a href="index.html" class="active">[03] uzenetek...</a>
-            <a href="viragnyilas.html">[..] virag</a>
-            <a href="napraforgo.html">[..] napraforgo</a>
-            <a href="csokor.html">[..] csokor</a>
-        </nav>
-        <div class="ascii-box">
-            <div class="ascii-top">+---[ 02 ]---------------------------------------+</div>
-
-            <h1>uzenetek...</h1>
-
-            <form id="form">
-                <label for="szo1">&gt;20:24 - 2.</label><!--hany-->
-                <input id="szo1" type="text" autocomplete="off">
-
-                <label for="szo2">&gt;20:50 - 5.</label> <!--viragok-->
-                <input id="szo2" type="text" autocomplete="off">
-
-                <label for="szo3">&gt;18:26 - 10.</label><!--adtam-->
-                <input id="szo3" type="text" autocomplete="off">
-
-                <label for="szo4">&gt; 21:23 - 2.</label><!--eddig-->
-                <input id="szo4" type="text" autocomplete="off">
-
-                <label for="megoldas">&gt; megoldas(szam):</label>
-                <input id="megoldas" type="text" autocomplete="off" required>
-
-                <button type="submit">[ tovabb ]</button>
-                <button type="button" id="hintBtn">[ hint ]</button>
-            </form>
-
-            <p id="hint" class="hint"></p>
-
-            <div class="ascii-bottom">+------------------------------------------------+</div>
-        </div>
+    <div id="stage">
+        <canvas id="view" aria-label="ASCII karacsonyfa es viragcsokrok"></canvas>
     </div>
+    <p id="comingSoon" class="coming-soon">boldog karácsonyt &lt;3</p>
 
     <script>
-        const CORRECT_SOLUTION = "8";
-        const NEXT_PAGE = "mezeivirag.html";
+        "use strict";
+        const stage = document.getElementById("stage");
+        const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || innerWidth < 760;
+        const needsRotate = isMobileDevice && innerHeight > innerWidth;
+        if (needsRotate) stage.classList.add("forced-landscape");
 
-        const HINTS = [
-            "hint 1: ido - hanyadik",
-            "hint 2: olvastad a cimet ugye?",
-            "hint 3: uzenetek voltak kuldve ezekben az orakban...",
-            "hint 4: annyiadik szot kell keresned",
-            "hint 5: valaszolj a megkapott szavakbol kijott kerdesre!!"
+        const logicalW = needsRotate ? Math.max(innerWidth, innerHeight) : innerWidth;
+        const logicalH = needsRotate ? Math.min(innerWidth, innerHeight) : innerHeight;
+
+        const FONT_SIZE = isMobileDevice ? 8 : 10;
+        const FPS = isMobileDevice ? 30 : 36;
+        const FONT = `${FONT_SIZE}px Menlo, Consolas, "DejaVu Sans Mono", "Courier New", monospace`;
+
+        const probe = document.createElement("canvas").getContext("2d");
+        probe.font = FONT;
+        const CW = Math.max(1, Math.round(probe.measureText("M").width));
+        const CH = Math.round(FONT_SIZE * 1.15);
+
+        const ROWS = isMobileDevice ? 68 : 132;
+        const aspect = logicalW / Math.max(1, logicalH);
+        const minCols = isMobileDevice ? 84 : 130;
+        const maxCols = isMobileDevice ? 176 : 440;
+        const COLS = Math.max(minCols, Math.min(maxCols, Math.round(ROWS * CH / CW * aspect)));
+        const N = COLS * ROWS;
+
+        const worldH = 166;
+        const flowerScale = isMobileDevice ? 1.08 : 1.25;
+
+        const WAVE_PERIOD = 14, BREATH = 7, BREATH_DEPTH = 0.14;
+        const settings = { wind: 2.2, size: flowerScale, glow: isMobileDevice ? 0 : 0.45 };
+
+        const BUCKETS = [" ", ".'`", ":;,-~", "!/\\|()[]{}<>?+=", "tfjrxnuvczil", "XYUJCLQ0OZmwqpdbkhao", "#MW&8%B", "@$"];
+        const LEVELS = [0.06, 0.15, 0.30, 0.45, 0.60, 0.75, 0.90];
+
+        const BUD = [0.55, 0.74, 0.36];
+        const STEM = [0.24, 0.48, 0.22];
+        const TRUNK_L = [0.46, 0.28, 0.12];
+        const PINE_D = [0.04, 0.22, 0.09], PINE_M = [0.10, 0.44, 0.18], PINE_L = [0.34, 0.74, 0.36];
+
+        const PALETTES = {
+            pink: { deep: [0.62, 0.02, 0.30], mid: [0.96, 0.28, 0.55], tip: [1.00, 0.86, 0.92], sheen: [1.00, 0.80, 0.90], spots: 12 },
+            white: { deep: [0.62, 0.80, 0.40], mid: [0.96, 0.96, 0.92], tip: [1.00, 1.00, 0.98], sheen: [1.00, 1.00, 1.00], spots: 0, anther: [0.75, 0.38, 0.10] },
+            yellow: { deep: [0.92, 0.50, 0.04], mid: [1.00, 0.84, 0.18], tip: [1.00, 0.95, 0.60], sheen: [1.00, 1.00, 0.80], spots: 4 },
+            orange: { deep: [0.80, 0.22, 0.02], mid: [1.00, 0.48, 0.06], tip: [1.00, 0.66, 0.24], sheen: [1.00, 0.82, 0.55], spots: 16 },
+            coral: { deep: [0.88, 0.30, 0.22], mid: [1.00, 0.55, 0.45], tip: [1.00, 0.84, 0.74], sheen: [1.00, 0.92, 0.85], spots: 5 },
+            cherry: { deep: [0.80, 0.18, 0.40], mid: [1.00, 0.50, 0.68], tip: [1.00, 0.76, 0.86], sheen: [1.00, 0.86, 0.92], spots: 0 },
+            purple: { deep: [0.28, 0.06, 0.44], mid: [0.62, 0.26, 0.82], tip: [0.88, 0.66, 0.96], sheen: [0.96, 0.86, 1.00], spots: 0 },
+            daisy: { deep: [0.86, 0.86, 0.80], mid: [1.00, 1.00, 0.97], tip: [1.00, 1.00, 1.00], sheen: [1.00, 1.00, 1.00], spots: 0 },
+            lav: { deep: [0.32, 0.18, 0.62], mid: [0.58, 0.42, 0.90], tip: [0.80, 0.70, 1.00], sheen: [0.90, 0.84, 1.00], spots: 0 },
+            poppy: { deep: [0.40, 0.0, 0.03], mid: [0.88, 0.05, 0.05], tip: [1.00, 0.26, 0.16], sheen: [1.00, 0.52, 0.42], spots: 0 },
+            blue: { deep: [0.10, 0.14, 0.58], mid: [0.24, 0.42, 0.98], tip: [0.56, 0.72, 1.00], sheen: [0.82, 0.90, 1.00], spots: 0 },
+            wheat: { deep: [0.62, 0.38, 0.08], mid: [0.90, 0.68, 0.18], tip: [1.00, 0.88, 0.45], sheen: [1.00, 0.95, 0.70], spots: 0 },
+            red: { deep: [0.30, 0.01, 0.05], mid: [0.72, 0.03, 0.10], tip: [0.92, 0.22, 0.30], sheen: [1.00, 0.52, 0.58], spots: 9 },
+            gold: { deep: [0.88, 0.42, 0.01], mid: [1.00, 0.73, 0.03], tip: [1.00, 0.90, 0.28] },
+        };
+
+        const BG_FLOWERS = [
+            [[-96, 74], 14, [-0.45, -0.89, 0], "wheat", 2.1, 0.38, "wheat", -88],
+            [[-76, 62], 14, [-0.20, -0.95, 0], "lav", 2.3, 0.40, "lavender", -80],
+            [[-108, 92], 10, [-0.40, -0.20, 0.90], "poppy", 2.5, 0.44, "poppy", -92],
+            [[-84, 96], 9, [-0.20, -0.30, 0.93], "blue", 2.6, 0.44, "cornflower", -84],
+            [[-66, 86], 11, [-0.25, -0.90, 0.30], "red", 2.4, 0.40, "tulip", -76],
+            [[-92, 118], 8.5, [-0.35, -0.10, 0.92], "daisy", 2.7, 0.46, "daisy", -88],
+            [[-68, 116], 11, [-0.15, -0.45, 0.88], "pink", 2.8, 0.44, "lily", -78],
+            [[-54, 102], 9, [-0.20, -0.20, 0.96], "cherry", 2.9, 0.42, "blossom", -70],
+
+            [[96, 72], 14, [0.45, -0.89, 0], "wheat", 2.2, 0.38, "wheat", 88],
+            [[76, 60], 14, [0.22, -0.95, 0], "purple", 2.4, 0.40, "tulip", 80],
+            [[88, 94], 18, [0.25, -0.18, 0.95], "gold", 2.5, 0.45, "sunflower", 84],
+            [[110, 100], 10, [0.40, -0.20, 0.90], "orange", 2.6, 0.43, "lily", 94],
+            [[66, 88], 11, [0.20, -0.45, 0.88], "white", 2.7, 0.42, "lily", 76],
+            [[72, 118], 9, [0.25, -0.20, 0.95], "blue", 2.8, 0.45, "cornflower", 80],
+            [[98, 120], 9.5, [0.35, -0.10, 0.92], "daisy", 2.9, 0.46, "daisy", 90],
+            [[54, 106], 9.5, [0.20, -0.20, 0.96], "cherry", 3.0, 0.42, "blossom", 70],
         ];
 
-        const form = document.getElementById("form");
-        const solutionInput = document.getElementById("megoldas");
-        const hintBtn = document.getElementById("hintBtn");
-        const hintEl = document.getElementById("hint");
-        let hintStep = 0;
+        const TAU = Math.PI * 2, rad = (d) => d * Math.PI / 180;
+        const clamp = (x, lo = 0, hi = 1) => (x < lo ? lo : x > hi ? hi : x);
+        function smoothstep(a, b, x) { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }
+        const wave = (t, k, ph = 0) => Math.sin(TAU * k * t / WAVE_PERIOD + ph);
+        function hash3(a, b, c) {
+            let h = (Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791)) >>> 0;
+            h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+            return (h ^ (h >>> 16)) >>> 0;
+        }
+        const rnd = (k) => hash3(k, 911, 37) / 4294967296;
+        const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+        const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+        const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+        const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+        const norm = (v) => mul(v, 1 / (Math.hypot(v[0], v[1], v[2]) + 1e-9));
+        const LIGHT = norm([-0.5, -0.6, 0.62]);
 
-        const norm = (s) => s.trim().toLowerCase();
+        const worldPerRow = worldH / ROWS;
+        const worldPerCol = worldPerRow * (CW / CH);
+        const Xc = new Float32Array(COLS), Yr = new Float32Array(ROWS);
+        for (let c = 0; c < COLS; c++) Xc[c] = (c + 0.5 - COLS / 2) * worldPerCol;
+        for (let r = 0; r < ROWS; r++) Yr[r] = (r + 0.5) * worldPerRow;
 
-        function showNextHint() {
-            const idx = Math.min(hintStep, HINTS.length - 1);
-            hintEl.textContent = `(${idx + 1}/${HINTS.length}) ${HINTS[idx]}`;
-            if (hintStep < HINTS.length - 1) {
-                hintStep++;
+        const lum = new Float32Array(N), rgb = new Float32Array(N * 3), rowShift = new Float32Array(ROWS);
+        const bgLum = new Float32Array(N), bgRgb = new Float32Array(N * 3);
+        const halfWorldW = Math.max(40, COLS * worldPerCol * 0.45);
+        for (let r = 0; r < ROWS; r++) {
+            const yn = (Yr[r] - worldH * 0.46) / (worldH * 0.5);
+            for (let c = 0; c < COLS; c++) {
+                const xn = Xc[c] / halfWorldW;
+                const i = r * COLS + c;
+                if (hash3(r, c, 1) % 100 < 24) {
+                    bgLum[i] = 0.10 * Math.exp(-(xn * xn + yn * yn) * 1.6);
+                    bgRgb.set([0.24, 0.36, 0.46], i * 3);
+                }
+            }
+        }
+        function set(i, l, cr, cg, cb) { lum[i] = l; const j = i * 3; rgb[j] = cr; rgb[j + 1] = cg; rgb[j + 2] = cb; }
+
+        // Gyors részecske-alapú hóesés (nem járja be a teljes N rácsot)
+        const SNOW_COUNT = isMobileDevice ? 140 : 280;
+        const SNOW = Array.from({ length: SNOW_COUNT }, (_, k) => ({
+            x: (rnd(k * 7 + 1) - 0.5) * 260,
+            y: rnd(k * 7 + 2) * worldH,
+            speed: 20 + rnd(k * 7 + 3) * 26, // gyorsabb, érezhető hullás
+            drift: (rnd(k * 7 + 4) - 0.5) * 10,
+            phase: rnd(k * 7 + 5) * TAU,
+            size: rnd(k * 7 + 6) < 0.25 ? 1.05 : 0.65,
+            bright: 0.55 + rnd(k * 7 + 7) * 0.45,
+        }));
+
+        const SEG = new Float64Array(16 * 9);
+        function brush(pts, hws, av, fn) {
+            const n = pts.length, ns = n - 1;
+            if (n < 2) return;
+            let ymin = 1e9, ymax = -1e9, maxw = 0;
+            for (let k = 0; k < n; k++) {
+                const y = pts[k][1];
+                if (y < ymin) ymin = y; if (y > ymax) ymax = y;
+                if (hws[k] > maxw) maxw = hws[k];
+            }
+            for (let s = 0; s < ns; s++) {
+                const o = s * 9, ax = pts[s][0], ay = pts[s][1], dx = pts[s + 1][0] - ax, dy = pts[s + 1][1] - ay;
+                SEG[o] = ax; SEG[o + 1] = ay; SEG[o + 2] = dx; SEG[o + 3] = dy; SEG[o + 4] = 1 / (dx * dx + dy * dy + 1e-9);
+                SEG[o + 5] = hws[s]; SEG[o + 6] = hws[s + 1] - hws[s]; SEG[o + 7] = av[s]; SEG[o + 8] = av[s + 1] - av[s];
+            }
+            const pad = maxw + worldPerRow;
+            const r0 = Math.max(0, Math.floor((ymin - pad) / worldPerRow));
+            const r1 = Math.min(ROWS, Math.ceil((ymax + pad) / worldPerRow));
+            for (let r = r0; r < r1; r++) {
+                const py = Yr[r], sh = rowShift[r];
+                let rx0 = 1e9, rx1 = -1e9;
+                for (let s = 0, o = 0; s < ns; s++, o += 9) {
+                    const pw = Math.max(SEG[o + 5], SEG[o + 5] + SEG[o + 6]) + worldPerCol * 1.5;
+                    const ya = SEG[o + 1], yb = ya + SEG[o + 3];
+                    if (py < Math.min(ya, yb) - pw || py > Math.max(ya, yb) + pw) continue;
+                    const xa = SEG[o], xb = xa + SEG[o + 2];
+                    rx0 = Math.min(rx0, Math.min(xa, xb) - pw); rx1 = Math.max(rx1, Math.max(xa, xb) + pw);
+                }
+                if (rx0 > rx1) continue;
+                const c0 = Math.max(0, Math.floor((rx0 + sh) / worldPerCol + COLS / 2));
+                const c1 = Math.min(COLS, Math.ceil((rx1 + sh) / worldPerCol + COLS / 2));
+                for (let c = c0; c < c1; c++) {
+                    const px = Xc[c] - sh;
+                    let best = 1, bestS = -1, bestU = 0;
+                    for (let s = 0, o = 0; s < ns; s++, o += 9) {
+                        const qx = px - SEG[o], qy = py - SEG[o + 1], dx = SEG[o + 2], dy = SEG[o + 3];
+                        let u = (qx * dx + qy * dy) * SEG[o + 4];
+                        u = u < 0 ? 0 : u > 1 ? 1 : u;
+                        const ex = qx - dx * u, ey = qy - dy * u;
+                        let hw = SEG[o + 5] + SEG[o + 6] * u;
+                        if (hw < 1e-3) hw = 1e-3;
+                        const q2 = (ex * ex + ey * ey) / (hw * hw);
+                        if (q2 < best) { best = q2; bestS = s; bestU = u; }
+                    }
+                    if (bestS < 0) continue;
+                    const o = bestS * 9;
+                    const cr = SEG[o + 2] * (py - SEG[o + 1]) - SEG[o + 3] * (px - SEG[o]);
+                    const side = cr > 0 ? 1 : cr < 0 ? -1 : 0;
+                    fn(r * COLS + c, SEG[o + 7] + SEG[o + 8] * bestU, Math.sqrt(best) * side, r, c);
+                }
+            }
+        }
+        const lin = (n) => Array.from({ length: n }, (_, k) => k / (n - 1));
+        const lerp3 = (a, b, k) => { k = clamp(k); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; };
+
+        function tube(pts, w0, w1, col, dim = 1) {
+            const n = pts.length;
+            if (n < 2) return;
+            const hws = lin(n).map((k) => w0 + (w1 - w0) * k);
+            const dark = mul(col, 0.55 * dim), lite = mul(col, 1.15 * dim);
+            brush(pts, hws, lin(n), (i, a, q) => {
+                const k = clamp(0.5 - 0.5 * q);
+                set(i, (0.38 + 0.32 * (1 - Math.abs(q)) - 0.14 * q) * dim,
+                    dark[0] + (lite[0] - dark[0]) * k, dark[1] + (lite[1] - dark[1]) * k, dark[2] + (lite[2] - dark[2]) * k);
+            });
+        }
+        function curve(p0, p1, bulge, grow, n = 7) {
+            const dx = p1[0] - p0[0], dy = p1[1] - p0[1], L = Math.hypot(dx, dy) + 1e-9;
+            const nx = -dy / L, ny = dx / L, out = [];
+            for (let k = 0; k < n; k++) {
+                const s = (k / (n - 1)) * grow, b = bulge * Math.sin(Math.PI * s);
+                out.push([p0[0] + dx * s + nx * b, p0[1] + dy * s + ny * b]);
+            }
+            return out;
+        }
+
+        // Előre kiszámított háttér-szárak (ne fusson minden frame-ben)
+        const BG_BUILT = BG_FLOWERS.map(([pos, size, axis, col, tOpen, bright, kind, baseX], i) => {
+            const bulge = 2.0 * Math.sign(pos[0] || 1) * (i % 2 ? 1 : -0.6);
+            return { pos, size, axis, col, tOpen, bright, kind, baseX, bulge, start: 0.05 + 0.03 * i, fStart: 0.8 + 0.03 * i };
+        });
+
+        const BUD09 = mul(BUD, 0.9);
+        const KINDS = {
+            tulip: { n: 6, alt: true, base: 0.12, wid: 0.30, e: 1.0, t0: 6, t1: 20, curl: -34, mode: "none" },
+            blossom: { n: 5, alt: false, base: 0.05, wid: 0.36, e: 1.9, t0: 16, t1: 80, curl: 8, mode: "none", notch: true },
+            daisy: { n: 12, alt: false, base: 0.12, wid: 0.09, e: 0.9, t0: 45, t1: 86, curl: 4, mode: "disc" },
+            poppy: { n: 4, alt: true, base: 0.04, wid: 0.58, e: 1.15, pw: 0.45, t0: 30, t1: 66, curl: 22, mode: "none", blot: true },
+            cornflower: { n: 10, alt: true, base: 0.08, wid: 0.13, e: 0.85, pw: 0.6, t0: 35, t1: 78, curl: 6, mode: "none" },
+        };
+
+        function lily(center, axis, size, openness, ripe, t, seed, pal, bright) {
+            if (size <= 0.3) return;
+            const a3 = norm(axis), ref = Math.abs(a3[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+            const u3 = norm(cross(a3, ref)), v3 = cross(a3, u3), c3 = [center[0], center[1], 0];
+            const spin = rad(15) + rad(3) * wave(t, 3, seed), petals = [];
+            for (let k = 0; k < 6; k++) {
+                const inner = k % 2 === 1, phi = spin + k * Math.PI / 3;
+                const radial = add(mul(u3, Math.cos(phi)), mul(v3, Math.sin(phi))), tangent = cross(a3, radial);
+                const theta = rad(5 + (inner ? 70 : 78) * openness), curl = rad(50) * Math.pow(Math.max(openness, 0), 1.5);
+                const L = size * (inner ? 0.94 : 1), W = size * (inner ? 0.26 : 0.2), n = 5, pts3 = [], hws = [];
+                let p = add(c3, mul(radial, size * 0.04));
+                for (let i = 0; i < n; i++) {
+                    const a = i / (n - 1);
+                    pts3.push(p); hws.push(W * Math.pow(Math.sin(Math.PI * Math.pow(Math.min(a, 0.999), 0.65)), 0.85));
+                    const th = theta + curl * a * a;
+                    p = add(p, mul(add(mul(a3, Math.cos(th)), mul(radial, Math.sin(th))), L / (n - 1)));
+                }
+                const normal = norm(cross(norm(sub(pts3[2], pts3[0])), tangent)), tproj = Math.hypot(tangent[0], tangent[1]);
+                petals.push({ depth: pts3.reduce((s, q) => s + q[2], 0) / n, pts: pts3.map((q) => [q[0], q[1]]), hws: hws.map((h) => Math.max(h * Math.max(tproj, 0.3), 0.08)), normal, facing: normal[2] });
+            }
+            petals.sort((a, b) => a.depth - b.depth);
+            const dim = 0.55 + 0.45 * bright, av = lin(5);
+            for (const pt of petals) {
+                const sg = pt.facing < 0 ? -1 : 1, light = 0.35 + 0.65 * Math.max(0, dot(mul(pt.normal, sg), LIGHT));
+                brush(pt.pts, pt.hws, av, (i, a, q) => {
+                    const aq = Math.abs(q);
+                    let col = lerp3(pal.deep, pal.mid, a * 2.4);
+                    col = lerp3(col, pal.tip, (a - 0.55) * 1.8);
+                    col = lerp3(BUD09, col, ripe * clamp(0.3 + a * 1.5) + ripe * 0.3);
+                    set(i, clamp(light * (0.62 + 0.38 * Math.pow(1 - aq, 0.6))) * bright, col[0] * dim, col[1] * dim, col[2] * dim);
+                });
             }
         }
 
-        hintBtn.addEventListener("click", showNextHint);
+        function bloom(kind, center, axis, size, openness, ripe, t, seed, pal, bright) {
+            if (size <= 0.3) return;
+            const K = KINDS[kind], a3 = norm(axis), ref = Math.abs(a3[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+            const u3 = norm(cross(a3, ref)), v3 = cross(a3, u3), c3 = [center[0], center[1], 0];
+            const spin = rad(15) + rad(3) * wave(t, 3, seed) + seed * 0.37, petals = [];
+            for (let k = 0; k < K.n; k++) {
+                const inner = K.alt && k % 2 === 1, phi = spin + k * TAU / K.n;
+                const radial = add(mul(u3, Math.cos(phi)), mul(v3, Math.sin(phi))), tangent = cross(a3, radial);
+                const theta = rad(K.t0 + (K.t1 - K.t0) * openness - (inner ? 5 : 0)), curl = rad(K.curl);
+                const L = size * (inner ? 0.92 : 1), W = size * K.wid * (inner ? 1.05 : 1), n = 5, pts3 = [], hws = [];
+                let p = add(c3, mul(radial, size * K.base));
+                for (let i = 0; i < n; i++) {
+                    const a = i / (n - 1);
+                    pts3.push(p); hws.push(W * Math.pow(Math.sin(Math.PI * Math.pow(Math.min(a, 0.999), K.e)), K.pw || 0.8));
+                    const th = theta + curl * a * a;
+                    p = add(p, mul(add(mul(a3, Math.cos(th)), mul(radial, Math.sin(th))), L / (n - 1)));
+                }
+                const normal = norm(cross(norm(sub(pts3[2], pts3[0])), tangent)), tproj = Math.hypot(tangent[0], tangent[1]);
+                petals.push({ depth: pts3.reduce((q, x) => q + x[2], 0) / n, pts: pts3.map((q) => [q[0], q[1]]), hws: hws.map((h) => Math.max(h * Math.max(tproj, 0.3), 0.08)), normal, facing: normal[2] });
+            }
+            petals.sort((a, b) => a.depth - b.depth);
+            const dim = 0.55 + 0.45 * bright, av = lin(5);
+            for (const pt of petals) {
+                const sg = pt.facing < 0 ? -1 : 1, light = 0.35 + 0.65 * Math.max(0, dot(mul(pt.normal, sg), LIGHT));
+                brush(pt.pts, pt.hws, av, (i, a, q) => {
+                    const aq = Math.abs(q);
+                    if (K.notch && a > 0.9 && aq < 0.28) return;
+                    let col = lerp3(pal.deep, pal.mid, a * 2.4);
+                    col = lerp3(col, pal.tip, (a - 0.55) * 1.8);
+                    if (K.blot) col = lerp3([0.07, 0.01, 0.04], col, smoothstep(0.1, 0.3, a));
+                    col = lerp3(BUD09, col, ripe * clamp(0.3 + a * 1.5) + ripe * 0.3);
+                    set(i, clamp(light * (0.62 + 0.38 * Math.pow(1 - aq, 0.6))) * bright, col[0] * dim, col[1] * dim, col[2] * dim);
+                });
+            }
+            if (K.mode === "disc") {
+                brush([[c3[0], c3[1]], [c3[0] + 0.01, c3[1]]], [size * 0.2, size * 0.2], [0, 1], (i) => set(i, 0.7 * bright, dim, 0.78 * dim, 0.1 * dim));
+            }
+        }
 
-        form.addEventListener("submit", (e) => {
-            e.preventDefault();
-            const val = norm(solutionInput.value);
+        function lavender(center, axis, size, openness, ripe, pal, bright) {
+            const d = norm([axis[0], axis[1], 0]), nx = -d[1], ny = d[0];
+            const show = smoothstep(0, 0.9, openness) * 0.9 + 0.1, dim = 0.6 + 0.4 * bright, rr0 = 0.9 + size * 0.03, n = 8;
+            for (let k = 0; k < n; k++) {
+                const f = k / (n - 1); if (f > show) break;
+                for (let s2 = 0; s2 < 2; s2++) {
+                    const along = size * f, off = (s2 ? 1 : -1) * rr0 * 0.85 * (1 - 0.45 * f);
+                    const x = center[0] + d[0] * along + nx * off, y = center[1] + d[1] * along + ny * off;
+                    const col = lerp3(BUD09, lerp3(pal.deep, pal.tip, 0.35 + 0.5 * f), ripe);
+                    brush([[x, y], [x + 0.01, y]], [rr0 * (1 - 0.45 * f), rr0 * (1 - 0.45 * f)], [0, 1], (i) => set(i, 0.68 * bright, col[0] * dim, col[1] * dim, col[2] * dim));
+                }
+            }
+        }
 
-            if (!val) {
-                hintEl.textContent = "megoldas!";
-                return;
+        function wheat(center, axis, size, openness, ripe, bright) {
+            const d = norm([axis[0], axis[1], 0]), nx = -d[1], ny = d[0];
+            const show = 0.1 + 0.9 * smoothstep(0, 0.9, openness), dim = 0.6 + 0.4 * bright;
+            const ear = size * 0.75, glen = 2.2 + size * 0.06, n = 8;
+            for (let k = 0; k < n; k++) {
+                const f = k / (n - 1); if (f > show) break;
+                const bx = center[0] + d[0] * ear * f, by = center[1] + d[1] * ear * f;
+                for (let sd = -1; sd <= 1; sd += 2) {
+                    const gx = d[0] + nx * 0.45 * sd, gy = d[1] + ny * 0.45 * sd, ln = Math.hypot(gx, gy);
+                    const col = lerp3(BUD09, lerp3([0.62, 0.4, 0.1], [0.98, 0.82, 0.38], 0.5 + 0.3 * f), ripe);
+                    brush([[bx, by], [bx + gx / ln * glen, by + gy / ln * glen]], [0.6, 0.25], [0, 1], (i) => set(i, 0.65 * bright, col[0] * dim, col[1] * dim, col[2] * dim));
+                }
+            }
+        }
+
+        function sunflower(center, axis, size, openness, t, seed, pal, bright) {
+            const dim = 0.6 + 0.4 * bright, R = size * 0.36, count = 12;
+            for (let k = 0; k < count; k++) {
+                const a = k * TAU / count + rad(2) * wave(t, 2, seed);
+                const x1 = center[0] + Math.cos(a) * R * 0.85, y1 = center[1] + Math.sin(a) * R * 0.85;
+                const x2 = center[0] + Math.cos(a) * (R + size * 0.42 * openness), y2 = center[1] + Math.sin(a) * (R + size * 0.42 * openness);
+                brush([[x1, y1], [x2, y2]], [size * 0.09, size * 0.04], [0, 1], (i, s) => {
+                    const col = lerp3(pal.deep, pal.tip, s);
+                    set(i, 0.75 * bright, col[0] * dim, col[1] * dim, col[2] * dim);
+                });
+            }
+            brush([[center[0], center[1]], [center[0] + 0.01, center[1]]], [R, R], [0, 1], (i, s, q) => {
+                set(i, (0.35 + 0.2 * (1 - Math.abs(q))) * bright, 0.36 * dim, 0.16 * dim, 0.03 * dim);
+            });
+        }
+
+        const TREE_TIERS = 7, TREE_TOP_Y = 26, TREE_BOT_Y = 140;
+        const LIGHTS = [];
+        for (let tier = 0; tier < TREE_TIERS; tier++) {
+            const f = tier / (TREE_TIERS - 1);
+            const y = TREE_TOP_Y + 12 + f * (TREE_BOT_Y - TREE_TOP_Y - 16);
+            const halfW = 7 + f * 36, n = 2 + tier;
+            for (let k = 0; k < n; k++) {
+                const u = n === 1 ? 0 : (k / (n - 1)) * 2 - 1;
+                LIGHTS.push({
+                    x: u * halfW * 0.78 + (rnd(tier * 17 + k) - 0.5) * 4,
+                    y: y + (rnd(tier * 31 + k + 5) - 0.5) * 5,
+                    ph: rnd(tier * 13 + k + 9) * TAU,
+                    tint: rnd(tier * 19 + k + 2) < 0.75 ? [1.0, 0.86, 0.48] : [1.0, 0.72, 0.52],
+                });
+            }
+        }
+
+        function drawChristmasTree(t) {
+            const grow = smoothstep(0.0, 1.5, t);
+            if (grow <= 0.01) return;
+
+            tube([[0, 168], [0, TREE_BOT_Y - 12 * grow]], 4.4, 3.6, TRUNK_L, 0.9);
+
+            for (let tier = TREE_TIERS - 1; tier >= 0; tier--) {
+                const tf = tier / (TREE_TIERS - 1);
+                const tg = smoothstep(0.25 + (1 - tf) * 1.1, 0.25 + (1 - tf) * 1.1 + 0.75, t);
+                if (tg <= 0.01) continue;
+
+                const yApex = TREE_TOP_Y + tf * (TREE_BOT_Y - TREE_TOP_Y - 30);
+                const tierH = (26 + tf * 10) * tg;
+                const yBase = yApex + tierH;
+                const halfW = (9 + tf * 40) * tg;
+
+                const r0 = Math.max(0, Math.floor((yApex - 2) / worldPerRow));
+                const r1 = Math.min(ROWS, Math.ceil((yBase + 4) / worldPerRow));
+                for (let r = r0; r < r1; r++) {
+                    const py = Yr[r], sh = rowShift[r];
+                    const ry = (py - yApex) / Math.max(1, tierH);
+                    if (ry < 0 || ry > 1) continue;
+
+                    const droop = 0.7 + 0.3 * ry * ry;
+                    const rowW = halfW * Math.pow(ry, 0.88);
+                    const invW = 1 / (rowW + 1e-4);
+                    const c0 = Math.max(0, Math.floor((-rowW - 3 + sh) / worldPerCol + COLS / 2));
+                    const c1 = Math.min(COLS, Math.ceil((rowW + 3 + sh) / worldPerCol + COLS / 2));
+
+                    for (let c = c0; c < c1; c++) {
+                        const px = Xc[c] - sh;
+                        const scallop = 2.6 * Math.sin(px * invW * 7.5 + tier * 1.3) * ry;
+                        if (Math.abs(px) > rowW + Math.max(0, scallop)) continue;
+
+                        const nx = px * invW, edge = Math.abs(nx);
+                        const needle = 0.5 + 0.5 * Math.cos(nx * 14 + ry * 9 + tier);
+                        const shade = 0.42 + 0.36 * (1 - edge) + 0.24 * (1 - ry) + 0.16 * needle;
+                        const sideLight = 0.85 + 0.22 * clamp(-nx);
+                        let col = lerp3(PINE_D, PINE_M, clamp(0.25 + 0.7 * (1 - edge * 0.7) + 0.2 * (1 - ry)));
+                        if (ry > 0.78 || edge > 0.78) col = lerp3(col, PINE_L, 0.45 * needle);
+                        set(r * COLS + c, clamp(shade * sideLight * droop), col[0], col[1], col[2]);
+                    }
+                }
             }
 
-            if (val === CORRECT_SOLUTION) {
-                window.location.href = NEXT_PAGE;
-            } else {
-                showNextHint();
+            const lFade = smoothstep(1.9, 3.0, t);
+            if (lFade > 0) {
+                for (let k = 0; k < LIGHTS.length; k++) {
+                    const lt = LIGHTS[k];
+                    const br = lFade * (0.68 + 0.32 * Math.sin(t * 2.4 + lt.ph));
+                    brush([[lt.x, lt.y], [lt.x + 0.01, lt.y]], [1.55, 1.55], [0, 1], (i, a, q) => {
+                        const core = 1 - Math.abs(q);
+                        set(i, clamp((0.65 + 0.45 * core) * br), lt.tint[0], lt.tint[1], lt.tint[2]);
+                    });
+                }
             }
+
+            const starFade = smoothstep(1.6, 2.5, t);
+            if (starFade > 0) {
+                const sy = TREE_TOP_Y - 1, sp = 0.85 + 0.15 * Math.sin(t * 2.8);
+                const rays = [[0, -6], [0, 6], [-5.5, 0], [5.5, 0], [-3.2, -3.2], [3.2, 3.2], [-3.2, 3.2], [3.2, -3.2]];
+                for (const [dx, dy] of rays) {
+                    brush([[0, sy], [dx * starFade, sy + dy * starFade]], [1.15, 0.25], [0, 1], (i, a) => {
+                        set(i, clamp((1.0 - 0.35 * a) * sp * starFade), 1.0, 0.90, 0.48);
+                    });
+                }
+            }
+        }
+
+        function drawSnow(t) {
+            const fade = smoothstep(0.6, 1.8, t);
+            if (fade <= 0) return;
+            const windX = settings.wind * 2.4;
+            for (let k = 0; k < SNOW.length; k++) {
+                const s = SNOW[k];
+                const y = ((s.y + t * s.speed) % worldH + worldH) % worldH;
+                const x = s.x + Math.sin(t * 1.4 + s.phase) * s.drift + (y / worldH) * windX;
+                const r = Math.floor(y / worldPerRow);
+                const c = Math.floor((x + rowShift[Math.min(ROWS - 1, Math.max(0, r))]) / worldPerCol + COLS / 2);
+                if (r < 0 || r >= ROWS || c < 0 || c >= COLS) continue;
+                const i = r * COLS + c;
+                if (lum[i] < 0.22) {
+                    const br = s.bright * fade * (s.size > 0.9 ? 0.95 : 0.65);
+                    set(i, br, 0.92, 0.96, 1.0);
+                }
+            }
+        }
+
+        function scene(t) {
+            for (let r = 0; r < ROWS; r++) {
+                const h = clamp((ROWS + 10 - Yr[r]) / 140), w = t - 0.4 * h;
+                rowShift[r] = settings.wind * (0.6 * wave(w, 2) + 0.3 * wave(w, 3, 1) + 0.1 * wave(w, 5, 2)) * Math.pow(h, 1.5);
+            }
+            lum.set(bgLum); rgb.set(bgRgb);
+
+            for (let i = 0; i < BG_BUILT.length; i++) {
+                const b = BG_BUILT[i];
+                const grow = smoothstep(b.start, b.start + 0.9, t);
+                tube(curve([b.baseX, 172], b.pos, b.bulge, grow, 6), 0.65, 0.4, STEM, b.bright * 1.1);
+            }
+            for (let i = 0; i < BG_BUILT.length; i++) {
+                const b = BG_BUILT[i];
+                if (t < b.fStart) continue;
+                const swell = smoothstep(b.fStart, b.fStart + 0.6, t);
+                const ripe = smoothstep(b.tOpen - 0.8, b.tOpen + 0.2, t);
+                const opening = smoothstep(b.tOpen, b.tOpen + 1.4, t);
+                const breathe = BREATH_DEPTH * (0.5 - 0.5 * Math.cos(TAU * (t - b.tOpen - 2.5) / BREATH + i * 0.8)) * smoothstep(b.tOpen + 1.4, b.tOpen + 2.5, t);
+                const openness = opening * (1 - breathe);
+                const s = b.size * settings.size * (0.35 + 0.65 * swell) * (0.55 + 0.45 * Math.max(openness, ripe * 0.6));
+                const pal = PALETTES[b.col], sd = i * 7 + 3;
+                if (b.kind === "lily") lily(b.pos, b.axis, s, openness, ripe, t, sd, pal, b.bright);
+                else if (b.kind === "lavender") lavender(b.pos, b.axis, s, openness, ripe, pal, b.bright);
+                else if (b.kind === "wheat") wheat(b.pos, b.axis, s, openness, ripe, b.bright);
+                else if (b.kind === "sunflower") sunflower(b.pos, b.axis, s, openness, t, sd, pal, b.bright);
+                else bloom(b.kind, b.pos, b.axis, s, openness, ripe, t, sd, pal, b.bright);
+            }
+
+            drawChristmasTree(t);
+            drawSnow(t);
+
+            const fade = smoothstep(0, 0.25, t);
+            if (fade < 1) for (let i = 0; i < N; i++) lum[i] *= fade;
+        }
+
+        const view = document.getElementById("view"), ctx = view.getContext("2d", { alpha: false });
+        const comingSoon = document.getElementById("comingSoon");
+        const W = COLS * CW, H = ROWS * CH;
+        view.width = W; view.height = H;
+
+        const CHARS = BUCKETS.join(""), START = [], COUNT = BUCKETS.map((b) => b.length);
+        BUCKETS.reduce((s, b, k) => { START[k] = s; return s + b.length; }, 0);
+        const MASKS = [...CHARS].map((ch) => {
+            const g = document.createElement("canvas"); g.width = CW; g.height = CH;
+            const gx = g.getContext("2d");
+            gx.font = FONT; gx.textBaseline = "top"; gx.fillStyle = "#fff"; gx.fillText(ch, 0, 0);
+            const d = gx.getImageData(0, 0, CW, CH).data, m = new Uint8Array(CW * CH);
+            for (let k = 0; k < m.length; k++) m[k] = d[k * 4 + 3];
+            return m;
+        });
+
+        const ascii = document.createElement("canvas"); ascii.width = W; ascii.height = H;
+        const actx = ascii.getContext("2d");
+        const img = actx.createImageData(W, H), px32 = new Uint32Array(img.data.buffer);
+
+        const glowC = !isMobileDevice ? document.createElement("canvas") : null;
+        if (glowC) { glowC.width = Math.ceil(W / 6); glowC.height = Math.ceil(H / 6); }
+
+        const frameInterval = 1000 / FPS;
+        function draw(frame) {
+            px32.fill(0);
+            const fidx = frame >> 2;
+            for (let r = 0; r < ROWS; r++) {
+                const rowBase = r * COLS;
+                for (let c = 0; c < COLS; c++) {
+                    const i = rowBase + c, L = lum[i];
+                    if (L < 0.06) continue;
+                    let level = 1;
+                    while (level < LEVELS.length && L >= LEVELS[level]) level++;
+                    const ch = START[level] + hash3(r, c, fidx) % COUNT[level], m = MASKS[ch];
+                    const k = (0.45 + 0.75 * L) * 1.6, j = i * 3;
+                    const pr = Math.min(255, (255 * rgb[j] * k)) | 0;
+                    const pg = Math.min(255, (255 * rgb[j + 1] * k)) | 0;
+                    const pb = Math.min(255, (255 * rgb[j + 2] * k)) | 0;
+                    const base = (pb << 16) | (pg << 8) | pr;
+                    let o0 = (r * CH) * W + c * CW, mi = 0;
+                    for (let y = 0; y < CH; y++, o0 += W) {
+                        for (let x = 0; x < CW; x++, mi++) {
+                            const v = m[mi];
+                            if (v) px32[o0 + x] = (v << 24) | base;
+                        }
+                    }
+                }
+            }
+            actx.putImageData(img, 0, 0);
+            ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+            ctx.drawImage(ascii, 0, 0);
+            if (glowC && settings.glow > 0) {
+                const gx = glowC.getContext("2d");
+                gx.imageSmoothingEnabled = true;
+                gx.clearRect(0, 0, glowC.width, glowC.height);
+                gx.drawImage(ascii, 0, 0, glowC.width, glowC.height);
+                ctx.save();
+                ctx.globalCompositeOperation = "lighter";
+                ctx.globalAlpha = settings.glow;
+                ctx.imageSmoothingEnabled = true;
+                ctx.drawImage(glowC, 0, 0, W, H);
+                ctx.restore();
+            }
+        }
+
+        let t0 = performance.now(), lastDraw = -1e9, shownText = false;
+        function tick(now) {
+            if (now - lastDraw >= frameInterval - 1) {
+                lastDraw = now;
+                const t = (now - t0) / 1000;
+                if (!shownText && t >= 2.6) {
+                    shownText = true;
+                    comingSoon.classList.add("visible");
+                }
+                scene(t);
+                draw(Math.floor(t * FPS));
+            }
+            requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+
+        let resizeTimer = 0;
+        addEventListener("resize", () => {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => location.reload(), 300);
         });
     </script>
 </body>
